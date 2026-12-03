@@ -367,55 +367,26 @@ func (m *MDMetadata) GetThumbnailURL() string {
 
 // GetInspireVariantForDataset retrieves the INSPIRE variant from dataset metadata.
 func (m *MDMetadata) GetInspireVariantForDataset() inspire.InspireVariant {
-	isInspire := false
-	isConformant := true
-	inspireRegulation := "VERORDENING (EU) Nr. 1089/2010"
-
-	harmonised := inspire.Harmonised
-	asIs := inspire.AsIs
-
-	foundInspireRegulation := false
+	const inspireRegulation = "VERORDENING (EU) Nr. 1089/2010"
 
 	for _, report := range m.DQDataQuality.Report {
 		for _, result := range report.ConsistencyResult {
-			specificationTitle := ""
-			if result.Specification.CharacterString != "" {
-				specificationTitle = result.Specification.CharacterString
-			} else if result.Specification.Anchor.Text != "" {
+			specificationTitle := result.Specification.CharacterString
+			if specificationTitle == "" {
 				specificationTitle = result.Specification.Anchor.Text
 			}
 
-			foundInspireRegulation = strings.Contains(
-				NormalizeXMLText(specificationTitle),
-				inspireRegulation,
-			)
+			if strings.Contains(NormalizeXMLText(specificationTitle), inspireRegulation) {
+				if strings.TrimSpace(result.Pass) == "true" {
+					return inspire.Harmonised
+				}
 
-			if foundInspireRegulation {
-				isInspire = true
+				return inspire.AsIs
 			}
-
-			if result.Pass != "true" {
-				isConformant = false
-			}
-
-			if foundInspireRegulation {
-				break
-			}
-		}
-
-		if foundInspireRegulation {
-			break
 		}
 	}
 
-	switch {
-	case isInspire && isConformant:
-		return harmonised
-	case isInspire:
-		return asIs
-	default:
-		return ""
-	}
+	return ""
 }
 
 // GetInspireThemes is a generic version that returns INSPIRE themes for dataset or service.
