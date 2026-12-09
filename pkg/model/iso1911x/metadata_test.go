@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+
+	"github.com/pdok/pdok-metadata-tool/v2/pkg/model/inspire"
 )
 
 const serviceMetadataStandard = "ISO19119"
@@ -116,6 +118,93 @@ func TestMDMetadata_GetLicenseURL(t *testing.T) {
 				tt.wantLicenseURL,
 			) {
 				t.Errorf("GetLicenseURL() = %v, want %v", gotLicenseURL, tt.wantLicenseURL)
+			}
+		})
+	}
+}
+
+func TestMDMetadata_GetInspireVariantForDataset(t *testing.T) {
+	tests := []struct {
+		name string
+		xml  string
+		want inspire.InspireVariant
+	}{
+		{
+			name: "empty report before conformant 1089/2010 and data specification returns harmonised",
+			xml: `<MD_Metadata>
+				<dataQualityInfo><DQ_DataQuality>
+					<report><DQ_DomainConsistency><result/></DQ_DomainConsistency></report>
+					<report><DQ_DomainConsistency><result><DQ_ConformanceResult>
+						<specification><CI_Citation><title>
+							<Anchor href="http://data.europa.eu/eli/reg/2010/1089">VERORDENING (EU) Nr. 1089/2010 VAN DE COMMISSIE</Anchor>
+						</title></CI_Citation></specification>
+						<pass><Boolean>true</Boolean></pass>
+					</DQ_ConformanceResult></result></DQ_DomainConsistency></report>
+					<report><DQ_DomainConsistency><result><DQ_ConformanceResult>
+						<specification><CI_Citation><title>
+							<CharacterString>Data Specification on Administrative Units – Technical Guidelines</CharacterString>
+						</title></CI_Citation></specification>
+						<pass><Boolean>true</Boolean></pass>
+					</DQ_ConformanceResult></result></DQ_DomainConsistency></report>
+				</DQ_DataQuality></dataQualityInfo>
+			</MD_Metadata>`,
+			want: inspire.Harmonised,
+		},
+		{
+			name: "conformant 1089/2010 with non-conformant data specification returns as-is",
+			xml: `<MD_Metadata>
+				<dataQualityInfo><DQ_DataQuality>
+					<report><DQ_DomainConsistency><result><DQ_ConformanceResult>
+						<specification><CI_Citation><title>
+							<CharacterString>VERORDENING (EU) Nr. 1089/2010 VAN DE COMMISSIE</CharacterString>
+						</title></CI_Citation></specification>
+						<pass><Boolean>true</Boolean></pass>
+					</DQ_ConformanceResult></result></DQ_DomainConsistency></report>
+					<report><DQ_DomainConsistency><result><DQ_ConformanceResult>
+						<specification><CI_Citation><title>
+							<CharacterString>INSPIRE Data Specification on Protected sites and Technical Guidelines</CharacterString>
+						</title></CI_Citation></specification>
+						<pass><Boolean>false</Boolean></pass>
+					</DQ_ConformanceResult></result></DQ_DomainConsistency></report>
+				</DQ_DataQuality></dataQualityInfo>
+			</MD_Metadata>`,
+			want: inspire.AsIs,
+		},
+		{
+			name: "non-conformant 1089/2010 returns as-is",
+			xml: `<MD_Metadata>
+				<dataQualityInfo><DQ_DataQuality>
+					<report><DQ_DomainConsistency><result><DQ_ConformanceResult>
+						<specification><CI_Citation><title>
+							<CharacterString>VERORDENING (EU) Nr. 1089/2010 VAN DE COMMISSIE</CharacterString>
+						</title></CI_Citation></specification>
+						<pass><Boolean>false</Boolean></pass>
+					</DQ_ConformanceResult></result></DQ_DomainConsistency></report>
+				</DQ_DataQuality></dataQualityInfo>
+			</MD_Metadata>`,
+			want: inspire.AsIs,
+		},
+		{
+			name: "no 1089/2010 report returns empty",
+			xml: `<MD_Metadata>
+				<dataQualityInfo><DQ_DataQuality>
+					<report><DQ_DomainConsistency><result/></DQ_DomainConsistency></report>
+				</DQ_DataQuality></dataQualityInfo>
+			</MD_Metadata>`,
+			want: "",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var md MDMetadata
+			//nolint:musttag
+			if err := xml.Unmarshal([]byte(tt.xml), &md); err != nil {
+				t.Fatalf("unmarshal failed: %v", err)
+			}
+
+			if got := md.GetInspireVariantForDataset(); got != tt.want {
+				t.Errorf("GetInspireVariantForDataset() = %q, want %q", got, tt.want)
 			}
 		})
 	}
